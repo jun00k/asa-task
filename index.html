@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <title>朝のタスク</title>
-<meta name="description" content="朝の身じたくを一つずつチェックするアプリ"><meta name="robots" content="noindex"><meta name="theme-color" content="#16211f"><meta name="apple-mobile-web-app-title" content="朝のタスク"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="description" content="朝の身じたくを一つずつチェックするアプリ"><meta name="robots" content="noindex"><meta name="theme-color" content="#f1f0f0"><meta name="apple-mobile-web-app-title" content="朝のタスク"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">
 <style>
@@ -12,13 +12,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:500 18px/1.5 "Zen Maru 
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;min-height:44px;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px;border-radius:8px}
-header{position:relative;height:clamp(240px,30vw,420px);overflow:hidden;background:#16211f;color:#fff}
+header{position:relative;height:240px;overflow:hidden;background:#f1f0f0;color:#2b1f45}
 header img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
-#dim{position:absolute;inset:0;background:#0d1226;opacity:.6;transition:opacity 1s}
-header::after{content:"";position:absolute;inset:0 0 auto;height:130px;background:linear-gradient(#0d1a18d9,#0d1a1899 60%,#0d1a1800)}
-header div{position:absolute;z-index:1;inset:16px 0 auto;max-width:640px;margin:auto;padding:0 20px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 1px 6px #2c2150aa}
+#dim{position:absolute;inset:0;background:#b9b0cc;opacity:.7;transition:opacity 1s}
+@media(min-width:641px){header{height:360px}header img{left:50%;width:640px;translate:-50%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}}
+header div{position:absolute;z-index:1;inset:16px 0 auto;max-width:640px;margin:auto;padding:0 20px}
 h1{font-size:32px;line-height:1.1;margin:0}#date{margin:4px 0 0;font-size:16px}
-#count{font-size:20px;font-weight:700;margin:0}#count b{font-size:40px;line-height:1}
+#count{font-size:20px;font-weight:700;margin:12px 0 0}#count b{font-size:40px;line-height:1}
 main{max-width:640px;margin:auto;padding:12px 16px 48px}
 nav{display:flex;gap:6px;padding:5px;margin-bottom:14px;background:var(--line);border-radius:28px}
 nav button{flex:1;min-height:50px;font-size:17px;line-height:1.2;white-space:pre-line;border-radius:24px;font-weight:700;color:var(--soft);font-variant-numeric:tabular-nums}nav [aria-pressed=true]{background:var(--bg);color:var(--ink)}
@@ -116,7 +116,7 @@ function render(){
   $('date').textContent=now.toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'long'});
   $('count').innerHTML=ready&&all?`<b>${n}</b> / ${all}`:'';
   const p=ready&&all?n/all:0;
-  $('dim').style.opacity=.6*(1-p);
+  $('dim').style.opacity=.7*(1-p);
   $('msg').textContent=note||(!ready?'読み込んでいます…':!all?'まだ項目がありません。「項目を編集」から足せます。':edit?'文字を押すと書きかえられます。':n===all?page==='asa'?'ぜんぶできました。よい一日を。':'ぜんぶできました。おつかれさまでした。':n?'':'まずは、ひとつだけ。');
   for(const [id,li] of rows)if(!tasks.some(x=>x.id===id)){li.remove();rows.delete(id)}
   if(ready)tasks.forEach((x,i)=>{
