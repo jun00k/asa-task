@@ -5,7 +5,7 @@ const store = (() => {
   const SOJI = ['掃除する場所をひとつだけ決める', 'タイマーを15分にセットする', 'ゴミをひとつ拾って捨てる', '出しっぱなしの物をひとつ戻す', 'タイマーが鳴るまで続ける', '鳴ったら、途中でもおしまい'];
   const MOVE = ['動きやすい服に着替える', '立って背伸びをひとつ', 'タイマーを押す', '好きな動きをひとつ', '鳴ったらおしまい、水をひと口'];
   const READ = ['本を手に取る', '座る場所を決める', 'タイマーを押す', '1行だけ読む', '鳴ったら、しおりをはさむ'];
-  const ADDED = { soji: [SOJI, 's'], move: [MOVE, 'm'], read: [READ, 'r'] };
+  const ADDED = { soji: [SOJI, 's'], move: [MOVE, 'm'], read: [READ, 'r'], memo: [[], 'o'] };
   const seed = (list, p) => Object.fromEntries(list.map((t, i) => [p + String(i + 1).padStart(2, '0'), { t, o: i + 1 }]));
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
   const pair = (tasks, days) => isObj(tasks) && isObj(days)

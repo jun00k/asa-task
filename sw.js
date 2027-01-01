@@ -1,6 +1,6 @@
 // 電波がなくても開けるように、画面の部品を端末に取っておく。
 // 手元の分をすぐ出し、裏で新しい版を取りに行く（次に開いたとき反映）。
-const CACHE = 'asa-task-v6';
+const CACHE = 'asa-task-v7';
 const FILES = ['./', 'store.js', 'photo.jpg', 'icon-180.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
