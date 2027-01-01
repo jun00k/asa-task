@@ -22,9 +22,11 @@ h1{font-size:32px;line-height:1.1;margin:0}#date{margin:4px 0 0;font-size:16px}
 main{max-width:640px;margin:auto;padding:12px 16px 48px}
 nav{display:flex;gap:6px;padding:5px;margin-bottom:14px;background:var(--line);border-radius:28px}
 nav button{flex:1;border-radius:24px;font-weight:700;color:var(--soft);font-variant-numeric:tabular-nums}nav [aria-pressed=true]{background:var(--bg);color:var(--ink)}
-#timer{text-align:center;padding:14px 16px 18px;margin-bottom:16px;border-radius:20px;background:var(--next)}#timer[hidden],.edit #timer{display:none}
+#timer{text-align:center;padding:14px 16px 18px;margin-bottom:16px;border-radius:20px;background:var(--next)}.edit #timer{display:none}
 #left{font-size:68px;font-weight:700;line-height:1.1;margin:0;font-variant-numeric:tabular-nums}#tmsg{margin:0 0 10px;font-size:16px}
 #timer div{display:flex;justify-content:center;gap:10px}#stop[hidden]{display:none}
+/* 朝は最初の項目がすぐ見えるように、タイマーを横並びで低くする */
+#timer.low{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;text-align:left}.low #left{font-size:42px}.low #tmsg{margin:0;font-size:15px}.low .pill{padding-inline:15px}
 #msg{margin:4px 4px 10px;font-weight:700}#msg:empty{display:none}
 ul{list-style:none;margin:0;padding:0}
 li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
@@ -57,7 +59,7 @@ h2{font-size:20px;margin:36px 0 8px}
 </header>
 <main>
 <nav aria-label="ページの切りかえ"><button data-p="asa">朝</button><button data-p="soji">そうじ</button></nav>
-<section id="timer" hidden><p id="left" role="timer">15:00</p><p id="tmsg" aria-live="polite"></p><div><button id="go" class="pill fill">はじめる</button><button id="stop" class="pill">やめる</button></div></section>
+<section id="timer"><section><p id="left" role="timer"></p><p id="tmsg" aria-live="polite"></p></section><div><button id="go" class="pill fill">はじめる</button><button id="stop" class="pill">やめる</button></div></section>
 <p id="msg" aria-live="polite">読み込んでいます…</p>
 <ul id="list"></ul>
 <form id="form"><input id="add" aria-label="新しいタスク" placeholder="新しいタスク" maxlength="80" autocomplete="off"><button class="pill fill">追加</button></form>
@@ -139,17 +141,21 @@ setInterval(()=>{if(!document.hidden)render()},30000);
 function show(p){
   page=p;tasks=data[p].tasks;days=data[p].days;
   $('title').textContent=document.title=p==='asa'?'朝のタスク':'そうじ';
-  $('timer').hidden=p!=='soji';
+  $('timer').className=p==='asa'?'low':'';
+  tick();
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));
   render();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.p));
 
-// 15分タイマー。終わる時刻を覚えるので、画面を閉じても時間はずれない
-const TK='asa-task:timer', FULL=15*60000;
-let tm={}, wake=null, audio=null;
-try{const v=JSON.parse(localStorage.getItem(TK));if(v?.d===key(new Date)){if(Number.isFinite(v.end))tm={end:v.end};else if(Number.isFinite(v.rest))tm={rest:v.rest}}}catch{}
-const keep=()=>{try{localStorage.setItem(TK,JSON.stringify({...tm,d:key(new Date)}))}catch{}};
+// 朝は45分、そうじは15分。別々に動く。終わる時刻を覚えるので、画面を閉じても時間はずれない
+const TM={
+  asa:{k:'asa-task:timer-asa',min:45,first:'45分で、できるところまで',end:'45分たちました。ここまでで十分です。',name:'朝'},
+  soji:{k:'asa-task:timer',min:15,first:'まずは15分だけ',end:'15分たちました。途中でもおしまい。',name:'そうじ'}};
+let wake=null, audio=null;
+for(const c of Object.values(TM)){c.s={};try{const v=JSON.parse(localStorage.getItem(c.k));if(v?.d===key(new Date)){if(Number.isFinite(v.end))c.s={end:v.end};else if(Number.isFinite(v.rest))c.s={rest:v.rest}}}catch{}}
+const keep=c=>{try{localStorage.setItem(c.k,JSON.stringify({...c.s,d:key(new Date)}))}catch{}};
+const running=c=>!!c.s.end&&!c.s.over, anyRun=()=>Object.values(TM).some(running);
 const awake=async on=>{try{if(on&&!wake){wake=await navigator.wakeLock.request('screen');wake.onrelease=()=>wake=null}else if(!on&&wake)await wake.release()}catch{}};
 function ring(){
   if(!audio)return;
@@ -159,27 +165,27 @@ function ring(){
     o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.34)}
   navigator.vibrate?.([300,200,300]);
 }
+const clock=c=>{const s=Math.ceil((c.s.over?0:running(c)?Math.max(0,c.s.end-Date.now()):c.s.rest??c.min*60000)/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 function tick(){
-  if(tm.end&&!tm.over&&Date.now()>=tm.end){tm.over=true;ring();awake(false)}
-  const run=tm.end&&!tm.over, ms=tm.over?0:run?tm.end-Date.now():tm.rest??FULL, s=Math.ceil(ms/1000);
-  const txt=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-  $('left').textContent=txt;
-  const m=tm.over?'15分たちました。途中でもおしまい。':run?'':tm.rest!=null?'ひと休み中':'まずは15分だけ';
+  for(const [p,c] of Object.entries(TM)){
+    if(running(c)&&Date.now()>=c.s.end){c.s.over=true;ring();awake(anyRun())}
+    document.querySelector('[data-p='+p+']').textContent=running(c)?c.name+' '+clock(c):c.name;
+  }
+  const c=TM[page], run=running(c), rest=c.s.rest!=null, m=c.s.over?c.end:run?'計っています':rest?'ひと休み中':c.first;
+  $('left').textContent=clock(c);
   if($('tmsg').textContent!==m)$('tmsg').textContent=m;
-  $('go').textContent=tm.over?'もう一度':run?'ひと休み':tm.rest!=null?'つづける':'はじめる';
-  $('stop').hidden=!run&&tm.rest==null;
-  document.querySelector('[data-p=soji]').textContent=run?'そうじ '+txt:'そうじ';
+  $('go').textContent=c.s.over?'もう一度':run?'ひと休み':rest?'つづける':'はじめる';
+  $('stop').hidden=!run&&!rest;
 }
 $('go').onclick=()=>{
+  const c=TM[page];
   try{audio??=new (window.AudioContext||window.webkitAudioContext);audio.resume()}catch{}
-  if(tm.end&&!tm.over){tm={rest:Math.max(0,tm.end-Date.now())};awake(false)}
-  else{tm={end:Date.now()+(tm.rest??FULL)};awake(true)}
-  keep();tick();
+  c.s=running(c)?{rest:Math.max(0,c.s.end-Date.now())}:{end:Date.now()+(c.s.rest??c.min*60000)};
+  keep(c);awake(anyRun());tick();
 };
-$('stop').onclick=()=>{tm={};keep();awake(false);tick()};
+$('stop').onclick=()=>{const c=TM[page];c.s={};keep(c);awake(anyRun());tick()};
 setInterval(tick,250);
-addEventListener('visibilitychange',()=>{if(!document.hidden){if(tm.end&&!tm.over)awake(true);tick()}});
-tick();
+addEventListener('visibilitychange',()=>{if(!document.hidden){if(anyRun())awake(true);tick()}});
 $('out').onclick=async()=>{
   try{
     const f=new File([JSON.stringify(store.read(),null,1)],'asa-task-'+key(new Date)+'.json',{type:'application/json'});
@@ -199,7 +205,7 @@ $('file').onchange=async()=>{
 };
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
-show(tm.end&&tm.end>Date.now()?'soji':'asa');
+show(running(TM.soji)&&TM.soji.s.end>Date.now()&&!running(TM.asa)?'soji':'asa');
 (async()=>{
   const slow=setTimeout(()=>{note='まだ読み込めていません。電波を確かめて、少しお待ちください。';render()},10000);
   const fail=()=>{clearTimeout(slow);note='記録を読み込めませんでした。「控えから戻す」で戻せます。';render()};
