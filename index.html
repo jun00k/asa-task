@@ -21,7 +21,7 @@ h1{font-size:32px;line-height:1.1;margin:0}#date{margin:4px 0 0;font-size:16px}
 #count{font-size:20px;font-weight:700;margin:0}#count b{font-size:40px;line-height:1}
 main{max-width:640px;margin:auto;padding:12px 16px 48px}
 nav{display:flex;gap:6px;padding:5px;margin-bottom:14px;background:var(--line);border-radius:28px}
-nav button{flex:1;border-radius:24px;font-weight:700;color:var(--soft);font-variant-numeric:tabular-nums}nav [aria-pressed=true]{background:var(--bg);color:var(--ink)}
+nav button{flex:1;min-height:50px;font-size:17px;line-height:1.2;white-space:pre-line;border-radius:24px;font-weight:700;color:var(--soft);font-variant-numeric:tabular-nums}nav [aria-pressed=true]{background:var(--bg);color:var(--ink)}
 #timer{text-align:center;padding:14px 16px 18px;margin-bottom:16px;border-radius:20px;background:var(--next)}.edit #timer{display:none}
 #left{font-size:68px;font-weight:700;line-height:1.1;margin:0;font-variant-numeric:tabular-nums}#tmsg{margin:0 0 10px;font-size:16px}
 #timer div{display:flex;justify-content:center;gap:10px}#stop[hidden]{display:none}
@@ -58,7 +58,7 @@ h2{font-size:20px;margin:36px 0 8px}
 <div><section><h1 id="title">朝のタスク</h1><p id="date"></p></section><p id="count"></p></div>
 </header>
 <main>
-<nav aria-label="ページの切りかえ"><button data-p="asa">朝</button><button data-p="soji">そうじ</button></nav>
+<nav aria-label="ページの切りかえ"><button data-p="asa">朝</button><button data-p="soji">そうじ</button><button data-p="move">運動</button><button data-p="read">読書</button></nav>
 <section id="timer"><section><p id="left" role="timer"></p><p id="tmsg" aria-live="polite"></p></section><div><button id="go" class="pill fill">はじめる</button><button id="stop" class="pill">やめる</button></div></section>
 <p id="msg" aria-live="polite">読み込んでいます…</p>
 <ul id="list"></ul>
@@ -72,7 +72,8 @@ h2{font-size:20px;margin:36px 0 8px}
 <script>
 {
 const $=i=>document.getElementById(i), body=document.body, rows=new Map, local={}, chain={};
-const data={asa:{tasks:[],days:{}},soji:{tasks:[],days:{}}}, T={asa:'tasks',soji:'sojiTasks'}, D={asa:'days',soji:'sojiDays'};
+const PAGES=['asa','soji','move','read'], data=Object.fromEntries(PAGES.map(p=>[p,{tasks:[],days:{}}]));
+const T={asa:'tasks',soji:'sojiTasks',move:'moveTasks',read:'readTasks'}, D={asa:'days',soji:'sojiDays',move:'moveDays',read:'readDays'};
 let page='asa', db=null, tasks=[], days={}, gotTasks=false, gotDays=false, note='', undo=null, toastT=0;
 const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const ago=n=>{const d=new Date;d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return d};
@@ -140,7 +141,7 @@ setInterval(()=>{if(!document.hidden)render()},30000);
 // ページの切りかえ
 function show(p){
   page=p;tasks=data[p].tasks;days=data[p].days;
-  $('title').textContent=document.title=p==='asa'?'朝のタスク':'そうじ';
+  $('title').textContent=document.title=p==='asa'?'朝のタスク':TM[p].name;
   $('timer').className=p==='asa'?'low':'';
   tick();
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));
@@ -148,10 +149,12 @@ function show(p){
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.p));
 
-// 朝は45分、そうじは15分。別々に動く。終わる時刻を覚えるので、画面を閉じても時間はずれない
+// ページごとに別々に動く。終わる時刻を覚えるので、画面を閉じても時間はずれない
 const TM={
   asa:{k:'asa-task:timer-asa',min:45,first:'45分で、できるところまで',end:'45分たちました。ここまでで十分です。',name:'朝'},
-  soji:{k:'asa-task:timer',min:15,first:'まずは15分だけ',end:'15分たちました。途中でもおしまい。',name:'そうじ'}};
+  soji:{k:'asa-task:timer',min:15,first:'まずは15分だけ',end:'15分たちました。途中でもおしまい。',name:'そうじ'},
+  move:{k:'asa-task:timer-move',min:15,first:'まずは15分だけ',end:'15分たちました。よく動きました。',name:'運動'},
+  read:{k:'asa-task:timer-read',min:30,first:'1行だけでも大丈夫',end:'30分たちました。続きはまた明日。',name:'読書'}};
 let wake=null, audio=null;
 for(const c of Object.values(TM)){c.s={};try{const v=JSON.parse(localStorage.getItem(c.k));if(v?.d===key(new Date)){if(Number.isFinite(v.end))c.s={end:v.end};else if(Number.isFinite(v.rest))c.s={rest:v.rest}}}catch{}}
 const keep=c=>{try{localStorage.setItem(c.k,JSON.stringify({...c.s,d:key(new Date)}))}catch{}};
@@ -169,7 +172,8 @@ const clock=c=>{const s=Math.ceil((c.s.over?0:running(c)?Math.max(0,c.s.end-Date
 function tick(){
   for(const [p,c] of Object.entries(TM)){
     if(running(c)&&Date.now()>=c.s.end){c.s.over=true;ring();awake(anyRun())}
-    document.querySelector('[data-p='+p+']').textContent=running(c)?c.name+' '+clock(c):c.name;
+    const t=running(c)?c.name+'\n'+clock(c):c.name, b=document.querySelector('[data-p='+p+']');
+    if(b.textContent!==t)b.textContent=t;
   }
   const c=TM[page], run=running(c), rest=c.s.rest!=null, m=c.s.over?c.end:run?'計っています':rest?'ひと休み中':c.first;
   $('left').textContent=clock(c);
@@ -200,7 +204,9 @@ $('file').onchange=async()=>{
     const s=JSON.parse(await f.text());if(!store.valid(s))throw 0;
     if(!confirm('今の記録を、この控えの内容に入れかえます。よろしいですか？'))return;
     note='';const now=(()=>{try{return store.read()}catch{return{}}})();
-    store.replace({tasks:s.tasks,days:s.days,sojiTasks:s.sojiTasks||now.sojiTasks,sojiDays:s.sojiDays||now.sojiDays});
+    // 前の控えに無いページは、今の内容を残す
+    const o={};for(const p of PAGES){const from=s[T[p]]?s:now;if(from[T[p]]){o[T[p]]=from[T[p]];o[D[p]]=from[D[p]]}}
+    store.replace(o);
   }catch{note='このファイルは、朝のタスクの控えとして読めませんでした。';render()}
 };
 // 新しい版が届いたら自動で開き直す。タイマー中・終わりの音の最中・編集中は、終わるまで待つ
@@ -216,13 +222,13 @@ if(sw){
   sw.register('sw.js',{updateViaCache:'none'}).then(r=>addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});
 }
 navigator.storage?.persist?.().catch(()=>{});
-show(running(TM.soji)&&TM.soji.s.end>Date.now()&&!running(TM.asa)?'soji':'asa');
+show(PAGES.find(p=>running(TM[p])&&TM[p].s.end>Date.now())||'asa');
 (async()=>{
   const slow=setTimeout(()=>{note='まだ読み込めていません。電波を確かめて、少しお待ちください。';render()},10000);
   const fail=()=>{clearTimeout(slow);note='記録を読み込めませんでした。「控えから戻す」で戻せます。';render()};
   const live=new Set, ok=(s,name)=>{if(!s.metadata.fromCache){live.add(name);if(live.size===2){clearTimeout(slow);if(note.startsWith('まだ'))note=''}}};
   db=store;
-  for(const p of ['asa','soji']){
+  for(const p of PAGES){
   db.collection(T[p]).onSnapshot(s=>{
     if(s.metadata.fromCache&&s.empty)return;
     data[p].tasks=s.docs.map(d=>({id:d.id,t:String(d.data().t??''),o:Number(d.data().o)||0})).sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1));
