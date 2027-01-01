@@ -203,7 +203,18 @@ $('file').onchange=async()=>{
     store.replace({tasks:s.tasks,days:s.days,sojiTasks:s.sojiTasks||now.sojiTasks,sojiDays:s.sojiDays||now.sojiDays});
   }catch{note='このファイルは、朝のタスクの控えとして読めませんでした。';render()}
 };
-navigator.serviceWorker?.register('sw.js').catch(()=>{});
+// 新しい版が届いたら自動で開き直す。タイマー中・終わりの音の最中・編集中は、終わるまで待つ
+const sw=navigator.serviceWorker;
+if(sw){
+  const had=!!sw.controller; let due=false;
+  const swap=()=>{
+    const ringing=Object.values(TM).some(c=>c.s.over&&Date.now()-c.s.end<15000);
+    if(due&&!anyRun()&&!ringing&&!body.classList.contains('edit')&&$('toast').hidden){due=false;location.reload()}
+  };
+  sw.addEventListener('controllerchange',()=>{if(had){due=true;swap()}});
+  setInterval(swap,1000);
+  sw.register('sw.js',{updateViaCache:'none'}).then(r=>addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{});
+}
 navigator.storage?.persist?.().catch(()=>{});
 show(running(TM.soji)&&TM.soji.s.end>Date.now()&&!running(TM.asa)?'soji':'asa');
 (async()=>{
