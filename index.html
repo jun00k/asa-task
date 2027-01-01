@@ -20,6 +20,11 @@ header div{position:absolute;z-index:1;inset:16px 0 auto;max-width:640px;margin:
 h1{font-size:32px;line-height:1.1;margin:0}#date{margin:4px 0 0;font-size:16px}
 #count{font-size:20px;font-weight:700;margin:0}#count b{font-size:40px;line-height:1}
 main{max-width:640px;margin:auto;padding:12px 16px 48px}
+nav{display:flex;gap:6px;padding:5px;margin-bottom:14px;background:var(--line);border-radius:28px}
+nav button{flex:1;border-radius:24px;font-weight:700;color:var(--soft);font-variant-numeric:tabular-nums}nav [aria-pressed=true]{background:var(--bg);color:var(--ink)}
+#timer{text-align:center;padding:14px 16px 18px;margin-bottom:16px;border-radius:20px;background:var(--next)}#timer[hidden],.edit #timer{display:none}
+#left{font-size:68px;font-weight:700;line-height:1.1;margin:0;font-variant-numeric:tabular-nums}#tmsg{margin:0 0 10px;font-size:16px}
+#timer div{display:flex;justify-content:center;gap:10px}#stop[hidden]{display:none}
 #msg{margin:4px 4px 10px;font-weight:700}#msg:empty{display:none}
 ul{list-style:none;margin:0;padding:0}
 li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
@@ -48,9 +53,11 @@ h2{font-size:20px;margin:36px 0 8px}
 </style></head><body>
 <header>
 <img src="photo.jpg" alt=""><span id="dim"></span>
-<div><section><h1>朝のタスク</h1><p id="date"></p></section><p id="count"></p></div>
+<div><section><h1 id="title">朝のタスク</h1><p id="date"></p></section><p id="count"></p></div>
 </header>
 <main>
+<nav aria-label="ページの切りかえ"><button data-p="asa">朝</button><button data-p="soji">そうじ</button></nav>
+<section id="timer" hidden><p id="left" role="timer">15:00</p><p id="tmsg" aria-live="polite"></p><div><button id="go" class="pill fill">はじめる</button><button id="stop" class="pill">やめる</button></div></section>
 <p id="msg" aria-live="polite">読み込んでいます…</p>
 <ul id="list"></ul>
 <form id="form"><input id="add" aria-label="新しいタスク" placeholder="新しいタスク" maxlength="80" autocomplete="off"><button class="pill fill">追加</button></form>
@@ -63,7 +70,8 @@ h2{font-size:20px;margin:36px 0 8px}
 <script>
 {
 const $=i=>document.getElementById(i), body=document.body, rows=new Map, local={}, chain={};
-let db=null, tasks=[], days={}, gotTasks=false, gotDays=false, note='', undo=null, toastT=0;
+const data={asa:{tasks:[],days:{}},soji:{tasks:[],days:{}}}, T={asa:'tasks',soji:'sojiTasks'}, D={asa:'days',soji:'sojiDays'};
+let page='asa', db=null, tasks=[], days={}, gotTasks=false, gotDays=false, note='', undo=null, toastT=0;
 const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const ago=n=>{const d=new Date;d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return d};
 const isDone=(k,id)=>local[k]?.[id]??days[k]?.done?.[id]??false;
@@ -76,7 +84,7 @@ function save(path,job){
 function toggle(id){
   const k=key(new Date), v=!isDone(k,id), mark={[id]:v}, total=tasks.length;
   (local[k]??={})[id]=v; render();
-  save('days/'+k,async ref=>{
+  save(D[page]+'/'+k,async ref=>{
     try{await ref.update({done:mark,total})}
     catch(e){if(e?.code!=='invalid_argument')throw e;await ref.set({date:k,done:mark,total})}
   }).then(()=>{if(local[k][id]===v)delete local[k][id];render()});
@@ -86,10 +94,10 @@ function makeRow(id){
   li.innerHTML='<button class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 13l5 5 9-11"/></svg></i><span></span></button><input class="ed" maxlength="80" aria-label="タスク名"><button class="ed" aria-label="上へ">↑</button><button class="ed" aria-label="下へ">↓</button><button class="ed" aria-label="削除">×</button>';
   const [tick,inp,up,down,del]=li.children;
   tick.onclick=()=>toggle(id);
-  inp.onchange=()=>{const t=inp.value.trim(),c=tasks.find(x=>x.id===id);if(!c)return;if(!t){inp.value=c.t;return}if(t!==c.t)save('tasks/'+id,r=>r.update({t}))};
+  inp.onchange=()=>{const t=inp.value.trim(),c=tasks.find(x=>x.id===id);if(!c)return;if(!t){inp.value=c.t;return}if(t!==c.t)save(T[page]+'/'+id,r=>r.update({t}))};
   inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)inp.blur()};
   up.onclick=()=>move(id,-1); down.onclick=()=>move(id,1);
-  del.onclick=()=>{const c=tasks.find(x=>x.id===id);if(!c)return;save('tasks/'+id,r=>r.delete());undo={...c};$('toast').firstChild.textContent='削除しました';$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,8000)};
+  del.onclick=()=>{const c=tasks.find(x=>x.id===id);if(!c)return;save(T[page]+'/'+id,r=>r.delete());undo={...c,c:T[page]};$('toast').firstChild.textContent='削除しました';$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,8000)};
   return li;
 }
 function move(id,step){
@@ -97,7 +105,7 @@ function move(id,step){
   if(!a||!b)return;
   // 隣のさらに向こうとの中間の番号にするので、書き込みは1件で済む
   const c=tasks[i+2*step], o=c?(b.o+c.o)/2:b.o+step;
-  save('tasks/'+id,r=>r.update({o}));
+  save(T[page]+'/'+id,r=>r.update({o}));
 }
 function render(){
   const now=new Date, k=key(now), n=tasks.filter(x=>isDone(k,x.id)).length, all=tasks.length, edit=body.classList.contains('edit');
@@ -106,7 +114,7 @@ function render(){
   $('count').innerHTML=ready&&all?`<b>${n}</b> / ${all}`:'';
   const p=ready&&all?n/all:0;
   $('dim').style.opacity=.6*(1-p);
-  $('msg').textContent=note||(!ready?'読み込んでいます…':!all?'まだ項目がありません。「項目を編集」から足せます。':edit?'文字を押すと書きかえられます。':n===all?'ぜんぶできました。よい一日を。':n?'':'まずは、ひとつだけ。');
+  $('msg').textContent=note||(!ready?'読み込んでいます…':!all?'まだ項目がありません。「項目を編集」から足せます。':edit?'文字を押すと書きかえられます。':n===all?page==='asa'?'ぜんぶできました。よい一日を。':'ぜんぶできました。おつかれさまでした。':n?'':'まずは、ひとつだけ。');
   for(const [id,li] of rows)if(!tasks.some(x=>x.id===id)){li.remove();rows.delete(id)}
   if(ready)tasks.forEach((x,i)=>{
     let li=rows.get(x.id); if(!li)rows.set(x.id,li=makeRow(x.id));
@@ -123,10 +131,55 @@ function render(){
     return `<div class="${today?'now':''}" role="img" aria-label="${d.getMonth()+1}月${d.getDate()}日 ${c}個"><span><u style="height:${t?Math.min(100,c/t*100):0}%"></u></span>${d.getDate()}</div>`}).join('');
 }
 $('mode').onclick=()=>{body.classList.toggle('edit');render()};
-$('form').onsubmit=e=>{e.preventDefault();const t=$('add').value.trim();if(!t||!db)return;const o=(tasks.at(-1)?.o??0)+1;$('add').value='';save('tasks/'+db.collection('tasks').doc().id,r=>r.set({t,o}))};
-$('toast').lastChild.onclick=()=>{if(undo){const {id,t,o}=undo;save('tasks/'+id,r=>r.set({t,o}));undo=null}$('toast').hidden=true};
+$('form').onsubmit=e=>{e.preventDefault();const t=$('add').value.trim();if(!t||!db)return;const o=(tasks.at(-1)?.o??0)+1;$('add').value='';save(T[page]+'/'+db.collection(T[page]).doc().id,r=>r.set({t,o}))};
+$('toast').lastChild.onclick=()=>{if(undo){const {id,t,o,c}=undo;save(c+'/'+id,r=>r.set({t,o}));undo=null}$('toast').hidden=true};
 addEventListener('visibilitychange',()=>document.hidden||render());
 setInterval(()=>{if(!document.hidden)render()},30000);
+// ページの切りかえ
+function show(p){
+  page=p;tasks=data[p].tasks;days=data[p].days;
+  $('title').textContent=document.title=p==='asa'?'朝のタスク':'そうじ';
+  $('timer').hidden=p!=='soji';
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));
+  render();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.p));
+
+// 15分タイマー。終わる時刻を覚えるので、画面を閉じても時間はずれない
+const TK='asa-task:timer', FULL=15*60000;
+let tm={}, wake=null, audio=null;
+try{const v=JSON.parse(localStorage.getItem(TK));if(v?.d===key(new Date)){if(Number.isFinite(v.end))tm={end:v.end};else if(Number.isFinite(v.rest))tm={rest:v.rest}}}catch{}
+const keep=()=>{try{localStorage.setItem(TK,JSON.stringify({...tm,d:key(new Date)}))}catch{}};
+const awake=async on=>{try{if(on&&!wake){wake=await navigator.wakeLock.request('screen');wake.onrelease=()=>wake=null}else if(!on&&wake)await wake.release()}catch{}};
+function ring(){
+  if(!audio)return;
+  audio.resume?.();
+  for(let i=0;i<9;i++){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.35+Math.floor(i/3)*.5;
+    o.frequency.value=[660,880,1100][i%3];g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.32);
+    o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.34)}
+  navigator.vibrate?.([300,200,300]);
+}
+function tick(){
+  if(tm.end&&!tm.over&&Date.now()>=tm.end){tm.over=true;ring();awake(false)}
+  const run=tm.end&&!tm.over, ms=tm.over?0:run?tm.end-Date.now():tm.rest??FULL, s=Math.ceil(ms/1000);
+  const txt=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  $('left').textContent=txt;
+  const m=tm.over?'15分たちました。途中でもおしまい。':run?'':tm.rest!=null?'ひと休み中':'まずは15分だけ';
+  if($('tmsg').textContent!==m)$('tmsg').textContent=m;
+  $('go').textContent=tm.over?'もう一度':run?'ひと休み':tm.rest!=null?'つづける':'はじめる';
+  $('stop').hidden=!run&&tm.rest==null;
+  document.querySelector('[data-p=soji]').textContent=run?'そうじ '+txt:'そうじ';
+}
+$('go').onclick=()=>{
+  try{audio??=new (window.AudioContext||window.webkitAudioContext);audio.resume()}catch{}
+  if(tm.end&&!tm.over){tm={rest:Math.max(0,tm.end-Date.now())};awake(false)}
+  else{tm={end:Date.now()+(tm.rest??FULL)};awake(true)}
+  keep();tick();
+};
+$('stop').onclick=()=>{tm={};keep();awake(false);tick()};
+setInterval(tick,250);
+addEventListener('visibilitychange',()=>{if(!document.hidden){if(tm.end&&!tm.over)awake(true);tick()}});
+tick();
 $('out').onclick=async()=>{
   try{
     const f=new File([JSON.stringify(store.read(),null,1)],'asa-task-'+key(new Date)+'.json',{type:'application/json'});
@@ -140,24 +193,27 @@ $('file').onchange=async()=>{
   try{
     const s=JSON.parse(await f.text());if(!store.valid(s))throw 0;
     if(!confirm('今の記録を、この控えの内容に入れかえます。よろしいですか？'))return;
-    note='';store.replace({tasks:s.tasks,days:s.days});
+    note='';const now=(()=>{try{return store.read()}catch{return{}}})();
+    store.replace({tasks:s.tasks,days:s.days,sojiTasks:s.sojiTasks||now.sojiTasks,sojiDays:s.sojiDays||now.sojiDays});
   }catch{note='このファイルは、朝のタスクの控えとして読めませんでした。';render()}
 };
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
-render();
+show(tm.end&&tm.end>Date.now()?'soji':'asa');
 (async()=>{
   const slow=setTimeout(()=>{note='まだ読み込めていません。電波を確かめて、少しお待ちください。';render()},10000);
   const fail=()=>{clearTimeout(slow);note='記録を読み込めませんでした。「控えから戻す」で戻せます。';render()};
   const live=new Set, ok=(s,name)=>{if(!s.metadata.fromCache){live.add(name);if(live.size===2){clearTimeout(slow);if(note.startsWith('まだ'))note=''}}};
   db=store;
-  db.collection('tasks').onSnapshot(s=>{
+  for(const p of ['asa','soji']){
+  db.collection(T[p]).onSnapshot(s=>{
     if(s.metadata.fromCache&&s.empty)return;
-    tasks=s.docs.map(d=>({id:d.id,t:String(d.data().t??''),o:Number(d.data().o)||0})).sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1));
-    gotTasks=true;ok(s,'t');render()},fail);
-  db.collection('days').onSnapshot(s=>{
+    data[p].tasks=s.docs.map(d=>({id:d.id,t:String(d.data().t??''),o:Number(d.data().o)||0})).sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1));
+    tasks=data[page].tasks;gotTasks=true;ok(s,'t');render()},fail);
+  db.collection(D[p]).onSnapshot(s=>{
     if(s.metadata.fromCache&&s.empty)return;
-    days=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));gotDays=true;ok(s,'d');render()},fail);
+    data[p].days=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));days=data[page].days;gotDays=true;ok(s,'d');render()},fail);
+  }
 })();
 }
 </script></body></html>
