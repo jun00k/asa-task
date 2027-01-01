@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>朝のタスク</title>
+<meta name="description" content="朝の身じたくを一つずつチェックするアプリ"><meta name="robots" content="noindex"><meta name="theme-color" content="#16211f"><meta name="apple-mobile-web-app-title" content="朝のタスク"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d1730);--ink:light-dark(#2b1f45,#f6eefb);--soft:light-dark(#6c6083,#b9abcf);--line:light-dark(#e5deec,#3b3156);--next:light-dark(#ffe3cf,#4a2b3c);--hot:light-dark(#c93a14,#ff8a5c);--on:light-dark(#fff,#1d1730)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 18px/1.5 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px;border-radius:8px}
+header{position:relative;height:clamp(240px,30vw,420px);overflow:hidden;background:#16211f;color:#fff}
+header img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+#dim{position:absolute;inset:0;background:#0d1226;opacity:.6;transition:opacity 1s}
+header::after{content:"";position:absolute;inset:0 0 auto;height:130px;background:linear-gradient(#0d1a18d9,#0d1a1899 60%,#0d1a1800)}
+header div{position:absolute;z-index:1;inset:16px 0 auto;max-width:640px;margin:auto;padding:0 20px;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 1px 6px #2c2150aa}
+h1{font-size:32px;line-height:1.1;margin:0}#date{margin:4px 0 0;font-size:16px}
+#count{font-size:20px;font-weight:700;margin:0}#count b{font-size:40px;line-height:1}
+main{max-width:640px;margin:auto;padding:12px 16px 48px}
+#msg{margin:4px 4px 10px;font-weight:700}#msg:empty{display:none}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.tick{flex:1;display:flex;align-items:center;gap:14px;text-align:left;padding:12px 8px;min-height:58px}
+.tick i{flex:none;width:30px;height:30px;border:2.5px solid var(--soft);border-radius:50%;display:grid;place-items:center}
+.tick svg{width:18px;opacity:0;stroke:var(--on);fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.done .tick{color:var(--soft)}.done .tick i{background:var(--hot);border-color:var(--hot)}.done .tick svg{opacity:1}
+.next{background:var(--next);border-radius:16px;border-color:transparent}
+.next .tick{font-size:21px;font-weight:700;padding-block:18px}.next .tick i{width:36px;height:36px;border-color:var(--hot)}
+.ed{display:none}.edit .ed{display:block}.edit .tick,.edit #hist{display:none}
+.edit li{background:none;padding:6px 0;border-radius:0}
+li button.ed{flex:none;width:44px;font-size:20px;border-radius:10px;background:var(--next)}
+input{flex:1;width:100%;min-height:46px;padding:6px 12px;border:1.5px solid var(--soft);border-radius:10px;background:var(--bg);font-size:17px}
+form{display:none;gap:8px;margin-top:16px}.edit form{display:flex}
+.pill{flex:none;padding:8px 20px;border-radius:24px;border:1.5px solid var(--soft);font-weight:700;font-size:16px}
+.fill{background:var(--hot);border-color:var(--hot);color:var(--on)}
+#mode{display:block;margin:20px auto 0}
+h2{font-size:20px;margin:36px 0 8px}
+#bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;text-align:center;font-size:13px;color:var(--soft)}
+#bars span{display:flex;align-items:flex-end;height:72px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:4px}
+#bars u{display:block;width:100%;background:var(--hot)}#bars .now{color:var(--ink);font-weight:700}
+#safe p{margin:0 0 12px;font-size:16px;color:var(--soft)}#safe div{display:flex;flex-wrap:wrap;gap:10px}.edit #safe{display:none}
+#toast{position:fixed;left:16px;right:16px;bottom:20px;max-width:480px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 18px;background:var(--ink);color:var(--bg);border-radius:16px;font-size:16px}
+#toast[hidden]{display:none}#toast button{font-weight:700;text-decoration:underline;flex:none;padding:0 8px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header>
+<img src="photo.jpg" alt=""><span id="dim"></span>
+<div><section><h1>朝のタスク</h1><p id="date"></p></section><p id="count"></p></div>
+</header>
+<main>
+<p id="msg" aria-live="polite">読み込んでいます…</p>
+<ul id="list"></ul>
+<form id="form"><input id="add" aria-label="新しいタスク" placeholder="新しいタスク" maxlength="80" autocomplete="off"><button class="pill fill">追加</button></form>
+<button id="mode" class="pill" hidden>項目を編集</button>
+<section id="hist" hidden><h2>この2週間</h2><div id="bars"></div></section>
+<section id="safe"><h2>記録の控え</h2><p>記録はこの端末の中だけにあります。ときどき控えを保存しておくと、機種変更のときも戻せます。</p><div><button id="out" class="pill">控えを保存</button><button id="in" class="pill">控えから戻す</button></div><input id="file" type="file" accept=".json,application/json" hidden></section>
+</main>
+<div id="toast" role="status" hidden><span></span><button>元に戻す</button></div>
+<script src="store.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), body=document.body, rows=new Map, local={}, chain={};
+let db=null, tasks=[], days={}, gotTasks=false, gotDays=false, note='', undo=null, toastT=0;
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const ago=n=>{const d=new Date;d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return d};
+const isDone=(k,id)=>local[k]?.[id]??days[k]?.done?.[id]??false;
+
+// 同じ文書への保存は一つずつ順番に行う
+function save(path,job){
+  const p=(chain[path]||Promise.resolve()).then(()=>job(db.doc(path)));
+  return chain[path]=p.then(()=>{if(note){note='';render()}},()=>{note='保存できませんでした。もう一度押してください。';render()});
+}
+function toggle(id){
+  const k=key(new Date), v=!isDone(k,id), mark={[id]:v}, total=tasks.length;
+  (local[k]??={})[id]=v; render();
+  save('days/'+k,async ref=>{
+    try{await ref.update({done:mark,total})}
+    catch(e){if(e?.code!=='invalid_argument')throw e;await ref.set({date:k,done:mark,total})}
+  }).then(()=>{if(local[k][id]===v)delete local[k][id];render()});
+}
+function makeRow(id){
+  const li=document.createElement('li');
+  li.innerHTML='<button class="tick" role="checkbox"><i><svg viewBox="0 0 24 24"><path d="M5 13l5 5 9-11"/></svg></i><span></span></button><input class="ed" maxlength="80" aria-label="タスク名"><button class="ed" aria-label="上へ">↑</button><button class="ed" aria-label="下へ">↓</button><button class="ed" aria-label="削除">×</button>';
+  const [tick,inp,up,down,del]=li.children;
+  tick.onclick=()=>toggle(id);
+  inp.onchange=()=>{const t=inp.value.trim(),c=tasks.find(x=>x.id===id);if(!c)return;if(!t){inp.value=c.t;return}if(t!==c.t)save('tasks/'+id,r=>r.update({t}))};
+  inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)inp.blur()};
+  up.onclick=()=>move(id,-1); down.onclick=()=>move(id,1);
+  del.onclick=()=>{const c=tasks.find(x=>x.id===id);if(!c)return;save('tasks/'+id,r=>r.delete());undo={...c};$('toast').firstChild.textContent='削除しました';$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,8000)};
+  return li;
+}
+function move(id,step){
+  const i=tasks.findIndex(x=>x.id===id), a=tasks[i], b=tasks[i+step];
+  if(!a||!b)return;
+  // 隣のさらに向こうとの中間の番号にするので、書き込みは1件で済む
+  const c=tasks[i+2*step], o=c?(b.o+c.o)/2:b.o+step;
+  save('tasks/'+id,r=>r.update({o}));
+}
+function render(){
+  const now=new Date, k=key(now), n=tasks.filter(x=>isDone(k,x.id)).length, all=tasks.length, edit=body.classList.contains('edit');
+  const ready=gotTasks&&gotDays, next=ready?tasks.find(x=>!isDone(k,x.id)):null;
+  $('date').textContent=now.toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'long'});
+  $('count').innerHTML=ready&&all?`<b>${n}</b> / ${all}`:'';
+  const p=ready&&all?n/all:0;
+  $('dim').style.opacity=.6*(1-p);
+  $('msg').textContent=note||(!ready?'読み込んでいます…':!all?'まだ項目がありません。「項目を編集」から足せます。':edit?'文字を押すと書きかえられます。':n===all?'ぜんぶできました。よい一日を。':n?'':'まずは、ひとつだけ。');
+  for(const [id,li] of rows)if(!tasks.some(x=>x.id===id)){li.remove();rows.delete(id)}
+  if(ready)tasks.forEach((x,i)=>{
+    let li=rows.get(x.id); if(!li)rows.set(x.id,li=makeRow(x.id));
+    if($('list').children[i]!==li)$('list').insertBefore(li,$('list').children[i]||null);
+    const d=isDone(k,x.id), inp=li.children[1];
+    li.className=d?'done':x===next?'next':'';
+    li.firstChild.setAttribute('aria-checked',d);
+    li.firstChild.lastChild.textContent=x.t;
+    if(inp!==document.activeElement)inp.value=x.t;
+  });
+  $('mode').hidden=!ready; $('mode').textContent=edit?'編集を終わる':'項目を編集'; $('hist').hidden=!ready;
+  $('bars').innerHTML=[...Array(14)].map((_,i)=>{
+    const d=ago(13-i), q=key(d), today=q===k, c=today?n:Object.values(days[q]?.done||{}).filter(v=>v===true).length, t=today?all:Number(days[q]?.total)||all;
+    return `<div class="${today?'now':''}" role="img" aria-label="${d.getMonth()+1}月${d.getDate()}日 ${c}個"><span><u style="height:${t?Math.min(100,c/t*100):0}%"></u></span>${d.getDate()}</div>`}).join('');
+}
+$('mode').onclick=()=>{body.classList.toggle('edit');render()};
+$('form').onsubmit=e=>{e.preventDefault();const t=$('add').value.trim();if(!t||!db)return;const o=(tasks.at(-1)?.o??0)+1;$('add').value='';save('tasks/'+db.collection('tasks').doc().id,r=>r.set({t,o}))};
+$('toast').lastChild.onclick=()=>{if(undo){const {id,t,o}=undo;save('tasks/'+id,r=>r.set({t,o}));undo=null}$('toast').hidden=true};
+addEventListener('visibilitychange',()=>document.hidden||render());
+setInterval(()=>{if(!document.hidden)render()},30000);
+$('out').onclick=async()=>{
+  try{
+    const f=new File([JSON.stringify(store.read(),null,1)],'asa-task-'+key(new Date)+'.json',{type:'application/json'});
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  }catch(e){if(e.name!=='AbortError'){note='控えを保存できませんでした。';render()}}
+};
+$('in').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const f=$('file').files[0];$('file').value='';if(!f)return;
+  try{
+    const s=JSON.parse(await f.text());if(!store.valid(s))throw 0;
+    if(!confirm('今の記録を、この控えの内容に入れかえます。よろしいですか？'))return;
+    note='';store.replace({tasks:s.tasks,days:s.days});
+  }catch{note='このファイルは、朝のタスクの控えとして読めませんでした。';render()}
+};
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.().catch(()=>{});
+render();
+(async()=>{
+  const slow=setTimeout(()=>{note='まだ読み込めていません。電波を確かめて、少しお待ちください。';render()},10000);
+  const fail=()=>{clearTimeout(slow);note='記録を読み込めませんでした。「控えから戻す」で戻せます。';render()};
+  const live=new Set, ok=(s,name)=>{if(!s.metadata.fromCache){live.add(name);if(live.size===2){clearTimeout(slow);if(note.startsWith('まだ'))note=''}}};
+  db=store;
+  db.collection('tasks').onSnapshot(s=>{
+    if(s.metadata.fromCache&&s.empty)return;
+    tasks=s.docs.map(d=>({id:d.id,t:String(d.data().t??''),o:Number(d.data().o)||0})).sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1));
+    gotTasks=true;ok(s,'t');render()},fail);
+  db.collection('days').onSnapshot(s=>{
+    if(s.metadata.fromCache&&s.empty)return;
+    days=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));gotDays=true;ok(s,'d');render()},fail);
+})();
+}
+</script></body></html>
